@@ -9,6 +9,7 @@ import { Calendar } from "@/components/chat-diary/Calendar";
 import { Composer } from "@/components/chat-diary/Composer";
 import { MessageList } from "@/components/chat-diary/MessageList";
 import { DiaryDetail } from "@/components/chat-diary/DiaryDetail";
+import { Settings } from "@/components/chat-diary/Settings";
 import { useChatDiary } from "@/hooks/useChatDiary";
 import { now } from "@/lib/clock";
 import { fmtKey, fmtKor } from "@/lib/date";
@@ -17,6 +18,7 @@ export default function Page() {
   const [today] = useState(() => now());
   const [draft, setDraft] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const diary = useChatDiary({ today });
@@ -40,7 +42,7 @@ export default function Page() {
     <div className="mx-auto min-h-screen max-w-6xl px-6 py-7">
       <Topbar
         onResetChat={() => diary.resetChat()}
-        onOpenSettings={() => {}}
+        onOpenSettings={() => setSettingsOpen(true)}
         canReset={diary.messages.length > 1}
       />
 
@@ -53,7 +55,7 @@ export default function Page() {
             selectedKey={selectedKey}
             onSelect={(d) => setSelectedDate(d)}
           />
-          <SidebarStyleCard style={diary.settings.style} onChange={() => {}} />
+          <SidebarStyleCard style={diary.settings.style} onChange={() => setSettingsOpen(true)} />
         </aside>
 
         <section className="flex min-h-[640px] flex-col overflow-hidden rounded-xl border bg-card">
@@ -81,6 +83,13 @@ export default function Page() {
         onEditSave={(text) => selectedKey && diary.editDiary(selectedKey, text)}
         onDelete={() => selectedKey && diary.deleteDiary(selectedKey)}
         onComposeForDate={handleComposeForDate}
+      />
+
+      <Settings
+        open={settingsOpen}
+        style={diary.settings.style}
+        onChange={diary.setStyle}
+        onClose={() => setSettingsOpen(false)}
       />
     </div>
   );
