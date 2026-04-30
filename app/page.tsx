@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Topbar } from "@/components/chat-diary/Topbar";
 import { SidebarStats } from "@/components/chat-diary/SidebarStats";
 import { SidebarStyleCard } from "@/components/chat-diary/SidebarStyleCard";
@@ -8,12 +8,16 @@ import { ChatHeader } from "@/components/chat-diary/ChatHeader";
 import { Calendar } from "@/components/chat-diary/Calendar";
 import { Composer } from "@/components/chat-diary/Composer";
 import { MessageList } from "@/components/chat-diary/MessageList";
+import { DiaryDetail } from "@/components/chat-diary/DiaryDetail";
 import { useChatDiary } from "@/hooks/useChatDiary";
 import { now } from "@/lib/clock";
+import { fmtKey, fmtKor } from "@/lib/date";
 
 export default function Page() {
   const [today] = useState(() => now());
   const [draft, setDraft] = useState("");
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const diary = useChatDiary({ today });
 
@@ -23,6 +27,14 @@ export default function Page() {
     setDraft("");
     await diary.send(text);
   }
+
+  function handleComposeForDate(date: Date) {
+    setDraft(`${fmtKor(date)}에 `);
+    setTimeout(() => composerRef.current?.focus(), 0);
+  }
+
+  const selectedKey = selectedDate ? fmtKey(selectedDate) : null;
+  const selectedDiary = selectedKey ? diary.diaries[selectedKey] : undefined;
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-6 py-7">
@@ -35,7 +47,12 @@ export default function Page() {
       <main className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
         <aside className="hidden flex-col gap-3 md:flex">
           <SidebarStats totalDays={diary.totalDays} streakDays={diary.streakDays} />
-          <Calendar today={today} diaries={diary.diaries} onSelect={() => {}} />
+          <Calendar
+            today={today}
+            diaries={diary.diaries}
+            selectedKey={selectedKey}
+            onSelect={(d) => setSelectedDate(d)}
+          />
           <SidebarStyleCard style={diary.settings.style} onChange={() => {}} />
         </aside>
 
@@ -48,6 +65,7 @@ export default function Page() {
             onRegenerate={diary.regenerate}
           />
           <Composer
+            ref={composerRef}
             value={draft}
             onChange={setDraft}
             onSend={handleSend}
@@ -55,6 +73,15 @@ export default function Page() {
           />
         </section>
       </main>
+
+      <DiaryDetail
+        date={selectedDate}
+        diary={selectedDiary}
+        onClose={() => setSelectedDate(null)}
+        onEditSave={(text) => selectedKey && diary.editDiary(selectedKey, text)}
+        onDelete={() => selectedKey && diary.deleteDiary(selectedKey)}
+        onComposeForDate={handleComposeForDate}
+      />
     </div>
   );
 }
