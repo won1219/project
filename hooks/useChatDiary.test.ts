@@ -267,6 +267,59 @@ describe("useChatDiary — regenerate (S6)", () => {
   });
 });
 
+describe("useChatDiary — persistence (S15)", () => {
+  it("persist=true hydrates from localStorage on mount and writes back on change", async () => {
+    localStorage.setItem(
+      "chatdiary:diaries",
+      JSON.stringify({ "2026-04-28": { text: "x", style: "narrative" } }),
+    );
+    localStorage.setItem(
+      "chatdiary:chat",
+      JSON.stringify([
+        { id: "welcome", role: "ai", kind: "welcome", text: "환영" },
+        { id: "u1", role: "user", kind: "user", text: "이전 대화" },
+      ]),
+    );
+    localStorage.setItem("chatdiary:settings", JSON.stringify({ style: "list" }));
+
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: true }));
+    await act(async () => {});
+
+    expect(result.current.totalDays).toBe(1);
+    expect(result.current.messages).toHaveLength(2);
+    expect(result.current.settings.style).toBe("list");
+
+    localStorage.clear();
+  });
+
+  it("resetChat clears chat in storage but keeps diaries and settings", async () => {
+    localStorage.clear();
+    const { result } = renderHook(() =>
+      useChatDiary({
+        today: TODAY,
+        persist: true,
+        initialDiaries: { "2026-04-28": { text: "x", style: "narrative" } },
+        initialMessages: [
+          { id: "welcome", role: "ai", kind: "welcome", text: "환영" },
+          { id: "u1", role: "user", kind: "user", text: "old" },
+        ],
+      }),
+    );
+    await act(async () => {});
+
+    act(() => result.current.resetChat());
+    await act(async () => {});
+
+    const persistedChat = JSON.parse(localStorage.getItem("chatdiary:chat") ?? "[]");
+    expect(persistedChat).toHaveLength(1);
+    expect(persistedChat[0].kind).toBe("welcome");
+
+    const persistedDiaries = JSON.parse(localStorage.getItem("chatdiary:diaries") ?? "{}");
+    expect(persistedDiaries["2026-04-28"]).toBeDefined();
+    localStorage.clear();
+  });
+});
+
 describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
   it("deleteDiary removes the entry and updates totalDays", async () => {
     const { result } = renderHook(() =>

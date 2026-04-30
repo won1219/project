@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage, Diary, DiaryMap, Settings } from "@/types/diary";
 import { DEFAULT_SETTINGS } from "@/types/diary";
 import { fmtKey, addDays } from "@/lib/date";
 import { calculateStreak } from "@/lib/streak";
+import {
+  loadChat,
+  loadDiaries,
+  loadSettings,
+  saveChat,
+  saveDiaries,
+  saveSettings,
+} from "@/lib/storage";
 
 let __mid = 1000;
 function nextId(): string {
@@ -24,6 +32,11 @@ interface UseChatDiaryOptions {
   initialDiaries?: DiaryMap;
   initialMessages?: ChatMessage[];
   initialSettings?: Settings;
+  /**
+   * When true (default in production), the hook hydrates from localStorage
+   * on mount and persists changes. Tests pass `false` to keep state isolated.
+   */
+  persist?: boolean;
 }
 
 export interface UseChatDiaryReturn {
@@ -45,7 +58,7 @@ export interface UseChatDiaryReturn {
 }
 
 export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
-  const { today } = options;
+  const { today, persist = false } = options;
 
   const [messages, setMessages] = useState<ChatMessage[]>(
     () => options.initialMessages ?? [WELCOME_MESSAGE],
@@ -56,9 +69,38 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
   );
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [thinking, setThinking] = useState(false);
+  const [hydrated, setHydrated] = useState(!persist);
   // Synchronous guard — `thinking` state is captured stale in callbacks; a ref
   // gives us same-tick rejection of double-submits.
   const inFlightRef = useRef(false);
+
+  // Hydrate from localStorage on mount. Done as effect (not lazy initial state)
+  // so server-rendered HTML matches the client first paint.
+  useEffect(() => {
+    if (!persist) return;
+    const storedMessages = loadChat();
+    const storedDiaries = loadDiaries();
+    const storedSettings = loadSettings();
+    if (storedMessages.length > 0) setMessages(storedMessages);
+    if (Object.keys(storedDiaries).length > 0) setDiaries(storedDiaries);
+    setSettings(storedSettings);
+    setHydrated(true);
+  }, [persist]);
+
+  useEffect(() => {
+    if (!persist || !hydrated) return;
+    saveChat(messages);
+  }, [persist, hydrated, messages]);
+
+  useEffect(() => {
+    if (!persist || !hydrated) return;
+    saveDiaries(diaries);
+  }, [persist, hydrated, diaries]);
+
+  useEffect(() => {
+    if (!persist || !hydrated) return;
+    saveSettings(settings);
+  }, [persist, hydrated, settings]);
 
   const totalDays = Object.keys(diaries).length;
   const streakDays = useMemo(() => calculateStreak(diaries, today), [diaries, today]);

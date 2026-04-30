@@ -13,15 +13,26 @@ import { Settings } from "@/components/chat-diary/Settings";
 import { useChatDiary } from "@/hooks/useChatDiary";
 import { now } from "@/lib/clock";
 import { fmtKey, fmtKor } from "@/lib/date";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function Page() {
   const [today] = useState(() => now());
   const [draft, setDraft] = useState("");
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [resetConfirm, setResetConfirm] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
-  const diary = useChatDiary({ today });
+  const diary = useChatDiary({ today, persist: true });
 
   async function handleSend() {
     const text = draft.trim();
@@ -41,7 +52,7 @@ export default function Page() {
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-6 py-7">
       <Topbar
-        onResetChat={() => diary.resetChat()}
+        onResetChat={() => setResetConfirm(true)}
         onOpenSettings={() => setSettingsOpen(true)}
         canReset={diary.messages.length > 1}
       />
@@ -91,6 +102,28 @@ export default function Page() {
         onChange={diary.setStyle}
         onClose={() => setSettingsOpen(false)}
       />
+
+      <AlertDialog open={resetConfirm} onOpenChange={setResetConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>대화를 초기화할까요?</AlertDialogTitle>
+            <AlertDialogDescription>
+              채팅 기록만 비워지고, 저장된 일기는 그대로 유지돼요.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                diary.resetChat();
+                setResetConfirm(false);
+              }}
+            >
+              초기화
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
