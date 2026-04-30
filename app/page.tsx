@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Topbar } from "@/components/chat-diary/Topbar";
 import { SidebarStats } from "@/components/chat-diary/SidebarStats";
 import { SidebarStyleCard } from "@/components/chat-diary/SidebarStyleCard";
@@ -10,6 +10,7 @@ import { Composer } from "@/components/chat-diary/Composer";
 import { MessageList } from "@/components/chat-diary/MessageList";
 import { DiaryDetail } from "@/components/chat-diary/DiaryDetail";
 import { Settings } from "@/components/chat-diary/Settings";
+import { MobileDrawer } from "@/components/chat-diary/MobileDrawer";
 import { useChatDiary } from "@/hooks/useChatDiary";
 import { now } from "@/lib/clock";
 import { fmtKey, fmtKor } from "@/lib/date";
@@ -30,7 +31,21 @@ export default function Page() {
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetConfirm, setResetConfirm] = useState(false);
+  const [mobileCalOpen, setMobileCalOpen] = useState(false);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  // Keyboard-friendly mobile keyboard handling: when the visual viewport
+  // shrinks (keyboard up), scroll the latest message into view so it isn't
+  // hidden behind the keyboard. (T18 mobile UX criterion.)
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const onResize = () => {
+      const list = document.querySelector('[data-testid="message-list"]');
+      if (list instanceof HTMLElement) list.scrollTop = list.scrollHeight;
+    };
+    window.visualViewport.addEventListener("resize", onResize);
+    return () => window.visualViewport?.removeEventListener("resize", onResize);
+  }, []);
 
   const diary = useChatDiary({ today, persist: true });
 
@@ -101,6 +116,15 @@ export default function Page() {
         style={diary.settings.style}
         onChange={diary.setStyle}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <MobileDrawer
+        today={today}
+        diaries={diary.diaries}
+        selectedKey={selectedKey}
+        onSelect={(d) => setSelectedDate(d)}
+        open={mobileCalOpen}
+        onOpenChange={setMobileCalOpen}
       />
 
       <AlertDialog open={resetConfirm} onOpenChange={setResetConfirm}>
