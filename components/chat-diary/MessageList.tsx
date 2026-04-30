@@ -8,6 +8,7 @@ import { InfoBubble } from "./bubbles/InfoBubble";
 import { ThinkingBubble } from "./bubbles/ThinkingBubble";
 import { ErrorBubble } from "./bubbles/ErrorBubble";
 import { PreviewBubble } from "./bubbles/PreviewBubble";
+import { QueuedBubble } from "./bubbles/QueuedBubble";
 
 interface MessageListProps {
   messages: ChatMessage[];
@@ -49,6 +50,9 @@ export function MessageList({ messages, diaries, onSave, onRegenerate }: Message
         }
         if (m.kind === "thinking") {
           return <ThinkingBubble key={m.id} />;
+        }
+        if (m.kind === "queued" && m.retryAt) {
+          return <QueuedBubble key={m.id} retryAt={m.retryAt} />;
         }
         if (m.kind === "error") {
           return (

@@ -18,7 +18,8 @@ export type ChatMessageKind =
   | "preview"
   | "info"
   | "error"
-  | "thinking";
+  | "thinking"
+  | "queued";
 
 export interface ChatMessage {
   id: string;
@@ -28,6 +29,10 @@ export interface ChatMessage {
   date?: string;
   style?: DiaryStyle;
   sourceText?: string;
+  /** Epoch ms at which the queued retry will fire. Only set on `queued` messages. */
+  retryAt?: number;
+  /** How many auto-retries have been issued so far for this user input. */
+  attemptCount?: number;
 }
 
 export interface Settings {
