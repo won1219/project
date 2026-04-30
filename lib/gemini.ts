@@ -17,12 +17,19 @@ export function getGeminiClient(): GoogleGenerativeAI {
   return cached;
 }
 
-export async function generateDiary(prompt: string): Promise<string> {
+export async function generateDiary(args: {
+  systemInstruction: string;
+  userContent: string;
+}): Promise<string> {
   const client = getGeminiClient();
   const model = client.getGenerativeModel({
-    model: "gemini-2.5-flash",
-    generationConfig: { responseMimeType: "application/json" },
+    model: "gemini-3-flash-preview",
+    systemInstruction: args.systemInstruction,
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.4,
+    },
   });
-  const result = await model.generateContent(prompt);
+  const result = await model.generateContent(args.userContent);
   return result.response.text();
 }

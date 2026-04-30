@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateDiary, MissingApiKeyError } from "@/lib/gemini";
 import {
-  buildPrompt,
+  buildSystemInstruction,
+  buildUserContent,
   DiaryStyleSchema,
   ResponseSchema,
 } from "@/lib/diary-prompt";
@@ -27,11 +28,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   }
 
-  const prompt = buildPrompt(parsed.data);
+  const systemInstruction = buildSystemInstruction(parsed.data);
+  const userContent = buildUserContent(parsed.data);
 
   let raw: string;
   try {
-    raw = await generateDiary(prompt);
+    raw = await generateDiary({ systemInstruction, userContent });
   } catch (err) {
     if (err instanceof MissingApiKeyError) {
       return NextResponse.json({ error: "missing_api_key" }, { status: 500 });
