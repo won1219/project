@@ -6,29 +6,53 @@ import { SidebarStats } from "@/components/chat-diary/SidebarStats";
 import { SidebarStyleCard } from "@/components/chat-diary/SidebarStyleCard";
 import { ChatHeader } from "@/components/chat-diary/ChatHeader";
 import { Calendar } from "@/components/chat-diary/Calendar";
+import { Composer } from "@/components/chat-diary/Composer";
+import { MessageList } from "@/components/chat-diary/MessageList";
+import { useChatDiary } from "@/hooks/useChatDiary";
 import { now } from "@/lib/clock";
-import { DEFAULT_SETTINGS } from "@/types/diary";
 
 export default function Page() {
   const [today] = useState(() => now());
-  const [settings] = useState(DEFAULT_SETTINGS);
+  const [draft, setDraft] = useState("");
+
+  const diary = useChatDiary({ today });
+
+  async function handleSend() {
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    await diary.send(text);
+  }
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-6 py-7">
-      <Topbar onResetChat={() => {}} onOpenSettings={() => {}} canReset={false} />
+      <Topbar
+        onResetChat={() => diary.resetChat()}
+        onOpenSettings={() => {}}
+        canReset={diary.messages.length > 1}
+      />
 
       <main className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
         <aside className="hidden flex-col gap-3 md:flex">
-          <SidebarStats totalDays={0} streakDays={0} />
-          <Calendar today={today} diaries={{}} onSelect={() => {}} />
-          <SidebarStyleCard style={settings.style} onChange={() => {}} />
+          <SidebarStats totalDays={diary.totalDays} streakDays={diary.streakDays} />
+          <Calendar today={today} diaries={diary.diaries} onSelect={() => {}} />
+          <SidebarStyleCard style={diary.settings.style} onChange={() => {}} />
         </aside>
 
-        <section className="overflow-hidden rounded-xl border bg-card">
-          <ChatHeader today={today} style={settings.style} />
-          <div className="flex min-h-[480px] flex-col items-center justify-center px-5 py-10 text-sm text-muted-foreground">
-            안녕하세요! 오늘 있었던 일을 편하게 들려주세요.
-          </div>
+        <section className="flex min-h-[640px] flex-col overflow-hidden rounded-xl border bg-card">
+          <ChatHeader today={today} style={diary.settings.style} />
+          <MessageList
+            messages={diary.messages}
+            savedIds={diary.savedIds}
+            onSave={diary.save}
+            onRegenerate={diary.regenerate}
+          />
+          <Composer
+            value={draft}
+            onChange={setDraft}
+            onSend={handleSend}
+            disabled={diary.thinking}
+          />
         </section>
       </main>
     </div>
