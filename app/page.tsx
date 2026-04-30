@@ -5,6 +5,7 @@ import { Topbar } from "@/components/chat-diary/Topbar";
 import { SidebarStats } from "@/components/chat-diary/SidebarStats";
 import { SidebarStyleCard } from "@/components/chat-diary/SidebarStyleCard";
 import { ChatHeader } from "@/components/chat-diary/ChatHeader";
+import { Calendar } from "@/components/chat-diary/Calendar";
 import { now } from "@/lib/clock";
 import { DEFAULT_SETTINGS } from "@/types/diary";
 
@@ -19,6 +20,7 @@ export default function Page() {
       <main className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">
         <aside className="hidden flex-col gap-3 md:flex">
           <SidebarStats totalDays={0} streakDays={0} />
+          <Calendar today={today} diaries={{}} onSelect={() => {}} />
           <SidebarStyleCard style={settings.style} onChange={() => {}} />
         </aside>
 
