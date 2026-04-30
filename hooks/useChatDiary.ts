@@ -129,6 +129,13 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
           existingForDates: buildExistingForDates(currentDiaries),
         }),
       });
+      if (res.status === 429) {
+        const body = await res.json().catch(() => ({}));
+        const message =
+          (body as { message?: string }).message ??
+          "잠깐 사용량이 몰려서 응답을 못 가져왔어요. 1분쯤 후 다시 시도해주세요.";
+        return [{ id: nextId(), role: "ai", kind: "error", text: message }];
+      }
       if (!res.ok) throw new Error(`api ${res.status}`);
       const data = (await res.json()) as
         | { reject: "smalltalk" | "future"; message: string }
