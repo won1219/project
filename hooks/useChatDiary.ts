@@ -90,6 +90,19 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
     saveChat(messages);
   }, [persist, hydrated, messages]);
 
+  // Re-arm any queued retries that were persisted from a prior session.
+  // Runs once after hydration; armedQueuedIdsRef prevents double-arming.
+  const armedQueuedIdsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!hydrated) return;
+    for (const m of messages) {
+      if (m.kind === "queued" && m.retryAt && !armedQueuedIdsRef.current.has(m.id)) {
+        armedQueuedIdsRef.current.add(m.id);
+        scheduleAutoRetryRef.current(m);
+      }
+    }
+  }, [hydrated, messages]);
+
   useEffect(() => {
     if (!persist || !hydrated) return;
     saveDiaries(diaries);
