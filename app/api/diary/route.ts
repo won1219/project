@@ -15,6 +15,18 @@ function isRateLimit(err: unknown): boolean {
   return typeof e.message === "string" && /429|too many requests|quota/i.test(e.message);
 }
 
+function parseRetryAfterSeconds(err: unknown): number {
+  // Gemini 429 errors include a "Please retry in <N>s" hint plus a structured
+  // RetryInfo block ("retryDelay":"51s"). Pull whichever surfaces first.
+  if (!err || typeof err !== "object") return 60;
+  const msg = (err as { message?: string }).message ?? "";
+  const retryDelay = msg.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  if (retryDelay) return Math.ceil(Number(retryDelay[1]));
+  const inline = msg.match(/retry in (\d+(?:\.\d+)?)\s*s/i);
+  if (inline) return Math.ceil(Number(inline[1]));
+  return 60;
+}
+
 const RequestSchema = z.object({
   input: z.string().min(1),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -49,9 +61,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "missing_api_key" }, { status: 500 });
     }
     if (isRateLimit(err)) {
+      const retryAfterSeconds = parseRetryAfterSeconds(err);
       return NextResponse.json(
-        { error: "rate_limited", message: "AI 사용량 한도(분당 5회)에 닿았어요. 1분쯤 기다린 뒤 [재시도]를 눌러주세요." },
-        { status: 429 },
+        {
+          error: "rate_limited",
+          retryAfterSeconds,
+          message: `AI 사용량이 잠깐 몰렸어요. 약 ${retryAfterSeconds}초 뒤 자동으로 다시 시도할게요.`,
+        },
+        { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
       );
     }
     return NextResponse.json({ error: "upstream_error" }, { status: 502 });

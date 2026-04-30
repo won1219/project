@@ -130,11 +130,21 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         }),
       });
       if (res.status === 429) {
-        const body = await res.json().catch(() => ({}));
-        const message =
-          (body as { message?: string }).message ??
-          "잠깐 사용량이 몰려서 응답을 못 가져왔어요. 1분쯤 후 다시 시도해주세요.";
-        return [{ id: nextId(), role: "ai", kind: "error", text: message, sourceText: input }];
+        const body = (await res.json().catch(() => ({}))) as {
+          message?: string;
+          retryAfterSeconds?: number;
+        };
+        const retryAfterSeconds = body.retryAfterSeconds ?? 60;
+        return [
+          {
+            id: nextId(),
+            role: "ai",
+            kind: "queued",
+            sourceText: input,
+            retryAt: Date.now() + retryAfterSeconds * 1000,
+            attemptCount: 0,
+          },
+        ];
       }
       if (!res.ok) throw new Error(`api ${res.status}`);
       const data = (await res.json()) as
@@ -201,6 +211,9 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         setMessages((cur) =>
           cur.flatMap((m) => (m.id === thinkingMsg.id ? apiResult : [m])),
         );
+        for (const m of apiResult) {
+          if (m.kind === "queued") scheduleAutoRetryRef.current(m);
+        }
       } catch {
         setMessages((cur) =>
           cur.map((m) =>
@@ -216,6 +229,74 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
     },
     [callApi, diaries, messages],
   );
+
+  const MAX_AUTO_RETRIES = 2;
+
+  const scheduleAutoRetryRef = useRef<(m: ChatMessage) => void>(() => {});
+  const retryQueuedRef = useRef<(m: ChatMessage) => Promise<void>>(async () => {});
+
+  retryQueuedRef.current = async (queuedMsg: ChatMessage) => {
+    if (!queuedMsg.sourceText) return;
+    const attempt = (queuedMsg.attemptCount ?? 0) + 1;
+    const placeholderId = nextId();
+    setMessages((cur) =>
+      cur.map((x) =>
+        x.id === queuedMsg.id ? { id: placeholderId, role: "ai", kind: "thinking" } : x,
+      ),
+    );
+    setThinking(true);
+    try {
+      const apiResult = await callApi(queuedMsg.sourceText, diaries);
+      const stamped: ChatMessage[] = apiResult.map((m) =>
+        m.kind === "queued" ? { ...m, attemptCount: attempt } : m,
+      );
+      setMessages((cur) => cur.flatMap((x) => (x.id === placeholderId ? stamped : [x])));
+      for (const m of stamped) {
+        if (m.kind === "queued") {
+          if (attempt >= MAX_AUTO_RETRIES) {
+            // Give up on auto-retry; replace queued with a manual-retry error bubble.
+            setMessages((cur) =>
+              cur.map((x) =>
+                x.id === m.id
+                  ? {
+                      id: x.id,
+                      role: "ai",
+                      kind: "error",
+                      text: "여러 번 시도했지만 사용량 한도가 풀리지 않았어요. 잠시 후 [재시도]를 눌러주세요.",
+                      sourceText: m.sourceText,
+                    }
+                  : x,
+              ),
+            );
+          } else {
+            scheduleAutoRetryRef.current(m);
+          }
+        }
+      }
+    } catch {
+      setMessages((cur) =>
+        cur.map((x) =>
+          x.id === placeholderId
+            ? {
+                id: x.id,
+                role: "ai",
+                kind: "error",
+                text: "응답을 가져오지 못했어요",
+                sourceText: queuedMsg.sourceText,
+              }
+            : x,
+        ),
+      );
+    } finally {
+      setThinking(false);
+    }
+  };
+
+  scheduleAutoRetryRef.current = (m: ChatMessage) => {
+    if (!m.retryAt) return;
+    const delay = Math.max(1000, m.retryAt - Date.now());
+    setTimeout(() => void retryQueuedRef.current(m), delay);
+  };
 
   const save = useCallback((m: ChatMessage) => {
     if (!m.date || !m.text || !m.style) return;
@@ -244,6 +325,9 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         setMessages((cur) =>
           cur.flatMap((x) => (x.id === placeholderId ? apiResult : [x])),
         );
+        for (const r of apiResult) {
+          if (r.kind === "queued") scheduleAutoRetryRef.current(r);
+        }
       } catch {
         setMessages((cur) =>
           cur.map((x) =>
