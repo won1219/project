@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MessageList } from "./MessageList";
-import type { ChatMessage } from "@/types/diary";
+import type { ChatMessage, DiaryMap } from "@/types/diary";
 
-function setup(messages: ChatMessage[], savedIds = new Set<string>()) {
+function setup(messages: ChatMessage[], diaries: DiaryMap = {}) {
   const onSave = vi.fn();
   const onRegenerate = vi.fn();
   render(
     <MessageList
       messages={messages}
-      savedIds={savedIds}
+      diaries={diaries}
       onSave={onSave}
       onRegenerate={onRegenerate}
     />,
@@ -82,8 +82,10 @@ describe("MessageList — preview bubble", () => {
     expect(onRegenerate).toHaveBeenCalledWith(previewMsg);
   });
 
-  it("replaces buttons with 저장됨 tag when saved", () => {
-    setup([previewMsg], new Set(["p"]));
+  it("replaces buttons with 저장됨 tag when diary text matches", () => {
+    setup([previewMsg], {
+      "2026-04-30": { text: previewMsg.text!, style: "narrative" },
+    });
     expect(screen.getByText(/저장됨 · 달력에서 확인하세요/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /저장하기/ })).toBeNull();
   });
@@ -94,10 +96,9 @@ describe("MessageList — preview bubble", () => {
       { ...previewMsg, id: "b", date: "2026-04-29" },
       { ...previewMsg, id: "c", date: "2026-04-30" },
     ];
-    setup(messages, new Set(["b"])); // only middle card saved
-    // a and c keep buttons
+    // only the middle card is reflected in diaries
+    setup(messages, { "2026-04-29": { text: previewMsg.text!, style: "narrative" } });
     expect(screen.getAllByRole("button", { name: /저장하기/ })).toHaveLength(2);
-    // b shows the saved tag
     expect(screen.getByText(/저장됨 · 달력에서 확인하세요/)).toBeInTheDocument();
   });
 });

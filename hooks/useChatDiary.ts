@@ -44,7 +44,6 @@ export interface UseChatDiaryReturn {
   messages: ChatMessage[];
   diaries: DiaryMap;
   settings: Settings;
-  savedIds: Set<string>;
   thinking: boolean;
   totalDays: number;
   streakDays: number;
@@ -67,7 +66,6 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
   const [settings, setSettings] = useState<Settings>(
     () => options.initialSettings ?? DEFAULT_SETTINGS,
   );
-  const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [thinking, setThinking] = useState(false);
   const [hydrated, setHydrated] = useState(!persist);
   // Synchronous guard — `thinking` state is captured stale in callbacks; a ref
@@ -158,6 +156,24 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
       if (!trimmed || inFlightRef.current) return;
       inFlightRef.current = true;
 
+      // Auto-approve any unsaved preview cards from prior turns: moving on
+      // to the next message implicitly accepts the suggestion.
+      const autoSaved: DiaryMap = {};
+      for (const m of messages) {
+        if (
+          m.kind === "preview" &&
+          m.date &&
+          m.text &&
+          m.style &&
+          diaries[m.date]?.text !== m.text
+        ) {
+          autoSaved[m.date] = { text: m.text, style: m.style };
+        }
+      }
+      const merged: DiaryMap =
+        Object.keys(autoSaved).length > 0 ? { ...diaries, ...autoSaved } : diaries;
+      if (merged !== diaries) setDiaries(merged);
+
       const userMsg: ChatMessage = {
         id: nextId(),
         role: "user",
@@ -174,7 +190,7 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
       setThinking(true);
 
       try {
-        const apiResult = await callApi(trimmed, diaries);
+        const apiResult = await callApi(trimmed, merged);
         setMessages((cur) =>
           cur.flatMap((m) => (m.id === thinkingMsg.id ? apiResult : [m])),
         );
@@ -191,7 +207,7 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         setThinking(false);
       }
     },
-    [callApi, diaries],
+    [callApi, diaries, messages],
   );
 
   const save = useCallback((m: ChatMessage) => {
@@ -200,11 +216,6 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
     const text = m.text;
     const style = m.style;
     setDiaries((cur) => ({ ...cur, [date]: { text, style } as Diary }));
-    setSavedIds((cur) => {
-      const next = new Set(cur);
-      next.add(m.id);
-      return next;
-    });
   }, []);
 
   const regenerate = useCallback(
@@ -263,7 +274,6 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
 
   const resetChat = useCallback(() => {
     setMessages([WELCOME_MESSAGE]);
-    setSavedIds(new Set());
   }, []);
 
   return {
@@ -271,7 +281,6 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
     messages,
     diaries,
     settings,
-    savedIds,
     thinking,
     totalDays,
     streakDays,

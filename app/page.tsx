@@ -88,7 +88,7 @@ export default function Page() {
           <ChatHeader today={today} style={diary.settings.style} />
           <MessageList
             messages={diary.messages}
-            savedIds={diary.savedIds}
+            diaries={diary.diaries}
             onSave={diary.save}
             onRegenerate={diary.regenerate}
           />

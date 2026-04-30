@@ -132,7 +132,6 @@ describe("useChatDiary — save action (S2)", () => {
       text: "오늘 일기",
       style: "narrative",
     });
-    expect(result.current.savedIds.has(preview.id)).toBe(true);
     expect(result.current.totalDays).toBe(1);
     expect(result.current.streakDays).toBe(1);
   });
@@ -158,10 +157,54 @@ describe("useChatDiary — multi-date independent save (S5)", () => {
     expect(previews).toHaveLength(3);
     act(() => result.current.save(previews[1])); // only middle (어제)
 
-    expect(result.current.savedIds.size).toBe(1);
-    expect(result.current.savedIds.has(previews[1].id)).toBe(true);
     expect(result.current.diaries).toEqual({
       "2026-04-29": { text: "어제", style: "narrative" },
+    });
+  });
+});
+
+describe("useChatDiary — auto-approve unsaved previews on next send", () => {
+  it("sending a new message auto-saves any prior unsaved preview cards", async () => {
+    mockFetchResponse({
+      body: { cards: [{ date: "2026-04-29", style: "narrative", text: "첫 번째 일기" }] },
+    });
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
+    await act(async () => {
+      await result.current.send("어제 얘기");
+    });
+    expect(result.current.diaries).toEqual({});
+
+    mockFetchResponse({
+      body: { cards: [{ date: "2026-04-30", style: "narrative", text: "두 번째 일기" }] },
+    });
+    await act(async () => {
+      await result.current.send("오늘 얘기");
+    });
+
+    expect(result.current.diaries).toEqual({
+      "2026-04-29": { text: "첫 번째 일기", style: "narrative" },
+    });
+  });
+
+  it("auto-approve does not overwrite previews already explicitly saved", async () => {
+    mockFetchResponse({
+      body: { cards: [{ date: "2026-04-29", style: "narrative", text: "최초 본문" }] },
+    });
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
+    await act(async () => {
+      await result.current.send("어제 얘기");
+    });
+    const preview = result.current.messages.find((m) => m.kind === "preview")!;
+    act(() => result.current.save(preview));
+
+    mockFetchResponse({ body: { cards: [{ date: "2026-04-30", style: "narrative", text: "오늘" }] } });
+    await act(async () => {
+      await result.current.send("오늘 얘기");
+    });
+
+    expect(result.current.diaries["2026-04-29"]).toEqual({
+      text: "최초 본문",
+      style: "narrative",
     });
   });
 });
@@ -352,7 +395,7 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
     expect(result.current.settings.style).toBe("list");
   });
 
-  it("resetChat keeps welcome only and clears savedIds; diaries unchanged", () => {
+  it("resetChat keeps welcome only; diaries unchanged", () => {
     const { result } = renderHook(() =>
       useChatDiary({
         today: TODAY,
@@ -366,7 +409,6 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
     );
     act(() => result.current.resetChat());
     expect(result.current.messages.map((m) => m.kind)).toEqual(["welcome"]);
-    expect(result.current.savedIds.size).toBe(0);
     expect(result.current.diaries["2026-04-28"]).toBeDefined();
   });
 });

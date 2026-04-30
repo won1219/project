@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ChatMessage } from "@/types/diary";
+import type { ChatMessage, DiaryMap } from "@/types/diary";
 import { WelcomeBubble } from "./bubbles/WelcomeBubble";
 import { UserBubble } from "./bubbles/UserBubble";
 import { InfoBubble } from "./bubbles/InfoBubble";
@@ -11,12 +11,12 @@ import { PreviewBubble } from "./bubbles/PreviewBubble";
 
 interface MessageListProps {
   messages: ChatMessage[];
-  savedIds: Set<string>;
+  diaries: DiaryMap;
   onSave: (m: ChatMessage) => void;
   onRegenerate: (m: ChatMessage) => void;
 }
 
-export function MessageList({ messages, savedIds, onSave, onRegenerate }: MessageListProps) {
+export function MessageList({ messages, diaries, onSave, onRegenerate }: MessageListProps) {
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export function MessageList({ messages, savedIds, onSave, onRegenerate }: Messag
               key={m.id}
               date={m.date}
               text={m.text ?? ""}
-              saved={savedIds.has(m.id)}
+              saved={diaries[m.date]?.text === m.text}
               onSave={() => onSave(m)}
               onRegenerate={() => onRegenerate(m)}
             />
