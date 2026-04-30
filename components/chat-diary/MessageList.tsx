@@ -51,7 +51,13 @@ export function MessageList({ messages, diaries, onSave, onRegenerate }: Message
           return <ThinkingBubble key={m.id} />;
         }
         if (m.kind === "error") {
-          return <ErrorBubble key={m.id} text={m.text ?? ""} />;
+          return (
+            <ErrorBubble
+              key={m.id}
+              text={m.text ?? ""}
+              onRetry={m.sourceText ? () => onRegenerate(m) : undefined}
+            />
+          );
         }
         if (m.kind === "preview" && m.date) {
           return (
