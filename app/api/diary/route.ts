@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         {
           error: "rate_limited",
           retryAfterSeconds,
-          message: `AI 사용량이 잠깐 몰렸어요. 약 ${retryAfterSeconds}초 뒤 자동으로 다시 시도할게요.`,
+          message: `AI 사용량이 잠깐 몰렸어요. 약 ${retryAfterSeconds}초 뒤 자동 재시도할게요.`,
         },
         { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
       );

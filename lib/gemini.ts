@@ -23,7 +23,7 @@ export async function generateDiary(args: {
 }): Promise<string> {
   const client = getGeminiClient();
   const model = client.getGenerativeModel({
-    model: "gemini-3-flash-preview",
+    model: "gemini-3.1-flash-lite-preview",
     systemInstruction: args.systemInstruction,
     generationConfig: {
       responseMimeType: "application/json",
