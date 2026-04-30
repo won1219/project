@@ -20,8 +20,10 @@ export function MessageList({ messages, savedIds, onSave, onRegenerate }: Messag
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    // Depend on the full array so kind/text replacements (thinking → preview,
+    // thinking → error, etc.) also trigger a scroll-to-bottom.
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [messages.length]);
+  }, [messages]);
 
   return (
     <div

@@ -114,4 +114,32 @@ describe("POST /api/diary", () => {
     const res = await POST(makeReq({ input: "x" })); // missing today/style
     expect(res.status).toBe(400);
   });
+
+  it("filters out future-dated cards (defense-in-depth for the no-future invariant)", async () => {
+    mocked.mockResolvedValue(
+      JSON.stringify({
+        cards: [
+          { date: "2026-04-30", style: "narrative", text: "오늘" },
+          { date: "2026-05-15", style: "narrative", text: "미래" },
+        ],
+      }),
+    );
+    const res = await POST(makeReq(baseReq));
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.cards).toHaveLength(1);
+    expect(json.cards[0].date).toBe("2026-04-30");
+  });
+
+  it("returns reject:future when ALL cards are future-dated", async () => {
+    mocked.mockResolvedValue(
+      JSON.stringify({
+        cards: [{ date: "2026-05-15", style: "narrative", text: "미래만" }],
+      }),
+    );
+    const res = await POST(makeReq(baseReq));
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.reject).toBe("future");
+  });
 });

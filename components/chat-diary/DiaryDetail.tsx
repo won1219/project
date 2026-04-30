@@ -21,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { buttonVariants } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -189,7 +190,7 @@ export function DiaryDetail({
                   setConfirmDel(false);
                   onClose();
                 }}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                className={buttonVariants({ variant: "destructive" })}
               >
                 삭제
               </AlertDialogAction>

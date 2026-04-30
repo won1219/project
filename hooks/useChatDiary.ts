@@ -33,8 +33,8 @@ interface UseChatDiaryOptions {
   initialMessages?: ChatMessage[];
   initialSettings?: Settings;
   /**
-   * When true (default in production), the hook hydrates from localStorage
-   * on mount and persists changes. Tests pass `false` to keep state isolated.
+   * Default `true`: the hook hydrates from localStorage on mount and writes
+   * back on change. Tests should pass `false` to keep state isolated.
    */
   persist?: boolean;
 }
@@ -58,7 +58,7 @@ export interface UseChatDiaryReturn {
 }
 
 export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
-  const { today, persist = false } = options;
+  const { today, persist = true } = options;
 
   const [messages, setMessages] = useState<ChatMessage[]>(
     () => options.initialMessages ?? [WELCOME_MESSAGE],

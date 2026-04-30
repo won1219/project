@@ -51,5 +51,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "invalid_response" }, { status: 500 });
   }
 
+  // Defense-in-depth: enforce the "no future diary entries" invariant on the
+  // server even if the LLM ignores prompt instructions. Today is taken from
+  // the validated request body (already shape-checked).
+  if ("cards" in validated.data) {
+    const today = parsed.data.today;
+    const filtered = validated.data.cards.filter((c) => c.date <= today);
+    if (filtered.length === 0) {
+      return NextResponse.json({
+        reject: "future" as const,
+        message: "일기는 지난 일을 기록하는 곳이에요. 오늘이나 지난 날 있었던 일을 들려주세요.",
+      });
+    }
+    return NextResponse.json({ cards: filtered });
+  }
+
   return NextResponse.json(validated.data);
 }

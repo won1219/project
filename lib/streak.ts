@@ -1,11 +1,5 @@
 import type { DiaryMap } from "@/types/diary";
-
-function fmtKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
+import { fmtKey } from "@/lib/date";
 
 export function calculateStreak(diaries: DiaryMap, now: Date): number {
   let count = 0;

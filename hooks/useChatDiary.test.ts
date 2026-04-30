@@ -46,7 +46,7 @@ describe("useChatDiary — send happy path", () => {
         ],
       },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
 
     await act(async () => {
       await result.current.send("오늘 회의 발표했어");
@@ -75,7 +75,7 @@ describe("useChatDiary — send happy path", () => {
           }),
       ),
     );
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
 
     let firstSend!: Promise<void>;
     let secondSend!: Promise<void>;
@@ -104,7 +104,7 @@ describe("useChatDiary — send happy path", () => {
 
   it("ignores empty input", async () => {
     mockFetchResponse({ body: { cards: [] } });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("   ");
     });
@@ -120,7 +120,7 @@ describe("useChatDiary — save action (S2)", () => {
         cards: [{ date: "2026-04-30", style: "narrative", text: "오늘 일기" }],
       },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("오늘");
     });
@@ -149,7 +149,7 @@ describe("useChatDiary — multi-date independent save (S5)", () => {
         ],
       },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("어제는 ... 오늘은 ... 그저께는 ...");
     });
@@ -171,7 +171,7 @@ describe("useChatDiary — reject paths (S8, S9)", () => {
     mockFetchResponse({
       body: { reject: "smalltalk", message: "오늘 있었던 일이 있다면 들려주세요" },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("안녕");
     });
@@ -183,7 +183,7 @@ describe("useChatDiary — reject paths (S8, S9)", () => {
     mockFetchResponse({
       body: { reject: "future", message: "지난 일을 기록하는 곳이에요" },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("내일 5월 1일 회의");
     });
@@ -198,7 +198,7 @@ describe("useChatDiary — same-day merge (S3, S11)", () => {
         cards: [{ date: "2026-04-30", style: "narrative", text: "초기" }],
       },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("오늘 회의");
     });
@@ -221,7 +221,7 @@ describe("useChatDiary — same-day merge (S3, S11)", () => {
 describe("useChatDiary — error path (S17)", () => {
   it("network error replaces thinking with error bubble; calendar unchanged", async () => {
     mockFetchResponse(new Error("offline"));
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("오늘 회의");
     });
@@ -232,7 +232,7 @@ describe("useChatDiary — error path (S17)", () => {
 
   it("non-2xx response also produces an error bubble", async () => {
     mockFetchResponse({ status: 500, body: { error: "invalid_response" } });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("오늘 회의");
     });
@@ -245,7 +245,7 @@ describe("useChatDiary — regenerate (S6)", () => {
     mockFetchResponse({
       body: { cards: [{ date: "2026-04-30", style: "narrative", text: "v1" }] },
     });
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     await act(async () => {
       await result.current.send("오늘");
     });
@@ -325,6 +325,7 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
     const { result } = renderHook(() =>
       useChatDiary({
         today: TODAY,
+        persist: false,
         initialDiaries: { "2026-04-28": { text: "x", style: "narrative" } },
       }),
     );
@@ -337,6 +338,7 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
     const { result } = renderHook(() =>
       useChatDiary({
         today: TODAY,
+        persist: false,
         initialDiaries: { "2026-04-28": { text: "old", style: "list" } },
       }),
     );
@@ -345,7 +347,7 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
   });
 
   it("setStyle changes the active style for next send", () => {
-    const { result } = renderHook(() => useChatDiary({ today: TODAY }));
+    const { result } = renderHook(() => useChatDiary({ today: TODAY, persist: false }));
     act(() => result.current.setStyle("list"));
     expect(result.current.settings.style).toBe("list");
   });
@@ -354,6 +356,7 @@ describe("useChatDiary — delete + edit + setStyle + resetChat", () => {
     const { result } = renderHook(() =>
       useChatDiary({
         today: TODAY,
+        persist: false,
         initialDiaries: { "2026-04-28": { text: "x", style: "narrative" } },
         initialMessages: [
           { id: "welcome", role: "ai", kind: "welcome", text: "환영" },
