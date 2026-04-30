@@ -8,6 +8,17 @@ import {
   ResponseSchema,
 } from "@/lib/diary-prompt";
 
+function isRateLimit(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { status?: number; message?: string };
+  if (e.status === 429) return true;
+  return typeof e.message === "string" && /429|too many requests|quota/i.test(e.message);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 const RequestSchema = z.object({
   input: z.string().min(1),
   today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -31,6 +42,8 @@ export async function POST(req: Request) {
   const systemInstruction = buildSystemInstruction(parsed.data);
   const userContent = buildUserContent(parsed.data);
 
+  // Free-tier Gemini caps at 5 RPM. One small retry smooths over the
+  // common case where two requests arrive within the same minute window.
   let raw: string;
   try {
     raw = await generateDiary({ systemInstruction, userContent });
@@ -38,7 +51,22 @@ export async function POST(req: Request) {
     if (err instanceof MissingApiKeyError) {
       return NextResponse.json({ error: "missing_api_key" }, { status: 500 });
     }
-    return NextResponse.json({ error: "upstream_error" }, { status: 502 });
+    if (isRateLimit(err)) {
+      await sleep(2000);
+      try {
+        raw = await generateDiary({ systemInstruction, userContent });
+      } catch (retryErr) {
+        if (isRateLimit(retryErr)) {
+          return NextResponse.json(
+            { error: "rate_limited", message: "잠깐 사용량이 몰려서 응답을 못 가져왔어요. 1분쯤 후 다시 시도해주세요." },
+            { status: 429 },
+          );
+        }
+        return NextResponse.json({ error: "upstream_error" }, { status: 502 });
+      }
+    } else {
+      return NextResponse.json({ error: "upstream_error" }, { status: 502 });
+    }
   }
 
   let json: unknown;
