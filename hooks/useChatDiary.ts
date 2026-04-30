@@ -134,7 +134,7 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         const message =
           (body as { message?: string }).message ??
           "잠깐 사용량이 몰려서 응답을 못 가져왔어요. 1분쯤 후 다시 시도해주세요.";
-        return [{ id: nextId(), role: "ai", kind: "error", text: message }];
+        return [{ id: nextId(), role: "ai", kind: "error", text: message, sourceText: input }];
       }
       if (!res.ok) throw new Error(`api ${res.status}`);
       const data = (await res.json()) as
@@ -205,7 +205,7 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         setMessages((cur) =>
           cur.map((m) =>
             m.id === thinkingMsg.id
-              ? { id: m.id, role: "ai", kind: "error", text: "응답을 가져오지 못했어요" }
+              ? { id: m.id, role: "ai", kind: "error", text: "응답을 가져오지 못했어요", sourceText: trimmed }
               : m,
           ),
         );
@@ -248,7 +248,7 @@ export function useChatDiary(options: UseChatDiaryOptions): UseChatDiaryReturn {
         setMessages((cur) =>
           cur.map((x) =>
             x.id === placeholderId
-              ? { id: x.id, role: "ai", kind: "error", text: "응답을 가져오지 못했어요" }
+              ? { id: x.id, role: "ai", kind: "error", text: "응답을 가져오지 못했어요", sourceText: m.sourceText }
               : x,
           ),
         );
