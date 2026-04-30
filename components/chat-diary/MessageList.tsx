@@ -52,7 +52,7 @@ export function MessageList({ messages, diaries, onSave, onRegenerate }: Message
           return <ThinkingBubble key={m.id} />;
         }
         if (m.kind === "queued" && m.retryAt) {
-          return <QueuedBubble key={m.id} retryAt={m.retryAt} />;
+          return <QueuedBubble key={m.id} retryAt={m.retryAt} attemptCount={m.attemptCount} />;
         }
         if (m.kind === "error") {
           return (
